@@ -333,6 +333,18 @@ def render_report_frame(report: Path, out_png: Path):
     # The video slide shows the summary and per-task table only; traces stay in the report file.
     if "### Failure-mode breakdown" in text:
         text = text.split("### Failure-mode breakdown")[0]
+    if "### Per-task results" in text:
+        # 13 rows do not fit on one slide: keep the difficulty breakdown and the hard tasks.
+        head, table = text.split("### Per-task results")
+        head = "\n".join(l for l in head.splitlines()
+                         if not l.startswith(("Every number below", "Combined from two runs", "**Model API calls**", "- Tokens", "- Episode latency")))
+        rows = [l for l in table.splitlines() if l.startswith("|")]
+        keep = rows[:2] + [l for l in rows[2:] if "| hard |" in l]
+        compact = []
+        for l in keep:
+            c = [x.strip() for x in l.strip("|").split("|")]
+            compact.append("| " + " | ".join([c[0], c[2], c[3], c[6]]) + " |")
+        text = head + "\n\n### Hard tasks\n\n" + "\n".join(compact)
     # Keep the report's own line breaks (Run / Model / Tasks) instead of merging them.
     body = markdown.markdown(text, extensions=["tables", "nl2br"])
     frame = f"""
@@ -352,9 +364,11 @@ def render_report_frame(report: Path, out_png: Path):
     </div>
     <style>
       .report h1 {{ font-size: 24px; margin: 0 0 10px; color: #58a6ff; }}
+      .report h2, .report h3 {{ font-size: 17px; margin: 8px 0 4px; }}
+      .report ul {{ margin: 4px 0; }}
       .report p {{ margin: 4px 0; }}
-      .report table {{ border-collapse: collapse; width: 100%; margin-top: 12px; font-size: 14.5px; }}
-      .report th, .report td {{ border: 1px solid #30363d; padding: 6px 9px; text-align: left; vertical-align: top; }}
+      .report table {{ border-collapse: collapse; width: 100%; margin-top: 6px; font-size: 13.5px; }}
+      .report th, .report td {{ border: 1px solid #30363d; padding: 3px 9px; text-align: left; vertical-align: top; }}
       .report th {{ background: #21262d; color: #f0f6fc; }}
       .report td {{ color: #c9d1d9; }}
       .report strong {{ color: #f0f6fc; }}

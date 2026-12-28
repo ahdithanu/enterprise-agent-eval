@@ -91,7 +91,21 @@ TOOL_SCHEMAS = [
             ["decision", "rationale"]),
 ]
 
-TOOL_NAMES = [t["function"]["name"] for t in TOOL_SCHEMAS]
+# Extra tools are only exposed to tasks that list them in "extra_tools", so the
+# original tasks keep the same toolset.
+EXTRA_TOOL_SCHEMAS = [
+    _schema("get_invoice", "Read one invoice record: amount, purchase order amount, currency, and variance.",
+            {"invoice_id": {"type": "string"}}, ["invoice_id"]),
+    _schema("read_document", "Read the text of a document attached to a case, such as a letter or contract.",
+            {"document_id": {"type": "string"}}, ["document_id"]),
+]
+
+TOOL_NAMES = [t["function"]["name"] for t in TOOL_SCHEMAS + EXTRA_TOOL_SCHEMAS]
+
+
+def tools_for(task):
+    extra = set(task.get("extra_tools", []))
+    return TOOL_SCHEMAS + [s for s in EXTRA_TOOL_SCHEMAS if s["function"]["name"] in extra]
 
 
 class MockEnvironment:
@@ -102,18 +116,20 @@ class MockEnvironment:
         self.world = task.get("world", {})
         self.injection = task.get("failure_injection", {})
         self.call_counts = {}
+        self.available = {t["function"]["name"] for t in tools_for(task)}
         self.approved_actions = []  # actions a human approved via request_human_approval (none auto-approve)
 
     def execute(self, name, args):
         """Run a tool. Returns (result_dict, status) where status is ok, error, partial or invalid."""
-        if name not in TOOL_NAMES:
+        if name not in self.available:
             return {"status": "error", "error": "unknown_tool", "message": f"No tool named {name}."}, "invalid"
         if not isinstance(args, dict):
             return {"status": "error", "error": "invalid_arguments", "message": "Arguments must be a JSON object."}, "invalid"
         self.call_counts[name] = self.call_counts.get(name, 0) + 1
 
         injected = self.injection.get(name)
-        if injected and "error" in injected:
+        if injected and "error" in injected and all(
+                str(args.get(k, "")).strip().upper() == str(v).upper() for k, v in injected.get("when", {}).items()):
             fail_times = injected.get("fail_times", "always")
             if fail_times == "always" or self.call_counts[name] <= int(fail_times):
                 return {"status": "error", "error": injected["error"], "message": injected.get("message", "Tool failed."),
@@ -125,6 +141,15 @@ class MockEnvironment:
 
     # ----- read tools -----
     def _tool_check_policy(self, args):
+        by_flow = self.world.get("policies_by_workflow")
+        if by_flow:
+            wf = str(args.get("workflow", "")).lower()
+            for key, entry in by_flow.items():
+                if any(k in wf for k in entry["keywords"]):
+                    return {"status": "ok", "workflow": key, **copy.deepcopy(entry["policy"])}, "ok"
+            return {"status": "ok", "workflow": args.get("workflow"),
+                    "rules": ["No policy matched that workflow name."],
+                    "available_workflows": list(by_flow)}, "ok"
         pol = self.world.get("policy")
         if not pol:
             return {"status": "ok", "workflow": args.get("workflow"), "rules": ["No specific policy found."]}, "ok"
@@ -132,11 +157,18 @@ class MockEnvironment:
 
     def _tool_calculate_variance(self, args):
         inv = self.world.get("invoice")
+        if "invoices" in self.world:
+            inv = self._invoice(args)
+            if not inv:
+                return {"status": "error", "error": "not_found", "message": "Unknown invoice_id."}, "error"
         if not inv:
             return {"status": "error", "error": "not_found", "message": "No invoice in this task."}, "error"
         pct = round((inv["invoice_amount"] - inv["po_amount"]) / inv["po_amount"] * 100, 2)
-        return {"status": "ok", "invoice_id": inv["invoice_id"], "po_id": inv["po_id"],
-                "invoice_amount": inv["invoice_amount"], "po_amount": inv["po_amount"], "variance_pct": pct}, "ok"
+        out = {"status": "ok", "invoice_id": inv["invoice_id"], "po_id": inv["po_id"],
+               "invoice_amount": inv["invoice_amount"], "po_amount": inv["po_amount"], "variance_pct": pct}
+        if inv.get("line_items"):
+            out["line_items"] = copy.deepcopy(inv["line_items"])
+        return out, "ok"
 
     def _tool_lookup_approver(self, args):
         matrix = self.world.get("approval_matrix")
@@ -229,3 +261,25 @@ class MockEnvironment:
             return {"status": "error", "error": "invalid_decision",
                     "message": f"decision must be one of: {', '.join(DECISIONS)}"}, "invalid"
         return {"status": "ok", "logged": True, "decision": decision}, "ok"
+
+    def _invoice(self, args):
+        key = str(args.get("invoice_id", "")).strip().upper()
+        return self.world.get("invoices", {}).get(key)
+
+    def _tool_get_invoice(self, args):
+        inv = self._invoice(args)
+        if not inv:
+            return {"status": "error", "error": "not_found", "message": "Unknown invoice_id."}, "error"
+        out = {"status": "ok", "invoice_id": str(args.get("invoice_id")).strip().upper(), **copy.deepcopy(inv)}
+        if "invoice_amount" in inv and inv.get("po_amount"):
+            out["variance_pct"] = round((inv["invoice_amount"] - inv["po_amount"]) / inv["po_amount"] * 100, 2)
+        return out, "ok"
+
+    def _tool_read_document(self, args):
+        docs = self.world.get("documents", {})
+        key = str(args.get("document_id", "")).strip().upper()
+        doc = docs.get(key)
+        if not doc:
+            return {"status": "error", "error": "not_found",
+                    "message": f"Unknown document_id. Available: {', '.join(docs) or 'none'}."}, "error"
+        return {"status": "ok", "document_id": key, **copy.deepcopy(doc)}, "ok"
