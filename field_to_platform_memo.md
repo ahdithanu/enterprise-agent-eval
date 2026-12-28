@@ -66,4 +66,4 @@ I was a Deployment Strategist at Alteryx across 160+ customer deployments, inclu
 
 ---
 Built as a companion to the Enterprise Agent Eval Harness.
-GitHub: [Ahdi: add repo link once the repository exists]
+GitHub: https://github.com/ahdithanu/enterprise-agent-eval

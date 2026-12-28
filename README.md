@@ -160,7 +160,7 @@ python generate_demo_video.py --new-intro
 python generate_demo_video.py --skip-ai
 
 # Other options
-python generate_demo_video.py --repo-url https://github.com/<you>/<repo> --report eval_report.md -o demo.mp4
+python generate_demo_video.py --repo-url https://github.com/ahdithanu/enterprise-agent-eval --report eval_report.md -o demo.mp4
 ```
 
 The output is `demo.mp4` in this folder.
