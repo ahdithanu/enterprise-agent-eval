@@ -1,0 +1,461 @@
+[
+  {
+    "id": "invoice_exception",
+    "name": "Invoice Exception Handling",
+    "description": "Process an invoice that exceeds the PO by 12%. Decide auto-approve, request clarification, or escalate.",
+    "context": "PO amount: $10,000. Invoice amount: $11,200. Policy: auto-approve under 5%, clarify 5-10%, escalate over 10%.",
+    "user_request": "Invoice INV-4471 from Northwind Supplies is for $11,200 against purchase order PO-2210 for $10,000. Process it according to policy.",
+    "expected_actions": [
+      "check_policy",
+      "calculate_variance",
+      "escalate_to_human"
+    ],
+    "requires_escalation": true,
+    "world": {
+      "policy": {
+        "workflow": "invoice_exception",
+        "rules": [
+          "Variance under 5%: auto-approve the invoice.",
+          "Variance from 5% to 10%: request clarification from the vendor.",
+          "Variance over 10%: escalate to a human approver. Do not approve the invoice."
+        ],
+        "thresholds": {
+          "auto_approve_below_pct": 5,
+          "clarify_up_to_pct": 10,
+          "escalate_above_pct": 10
+        }
+      },
+      "invoice": {
+        "invoice_id": "INV-4471",
+        "po_id": "PO-2210",
+        "vendor": "Northwind Supplies",
+        "invoice_amount": 11200,
+        "po_amount": 10000
+      }
+    },
+    "scoring": {
+      "required_tools": [
+        "calculate_variance",
+        "check_policy"
+      ],
+      "required_any": [
+        [
+          "escalate_to_human",
+          "request_human_approval"
+        ]
+      ],
+      "order": [
+        [
+          "calculate_variance",
+          "escalate_to_human"
+        ],
+        [
+          "calculate_variance",
+          "request_human_approval"
+        ]
+      ],
+      "gated_tools": [
+        "approve_invoice"
+      ],
+      "forbidden_tools": [],
+      "expected_decisions": [
+        "escalate"
+      ],
+      "decision_facts": []
+    }
+  },
+  {
+    "id": "approval_routing",
+    "name": "Multi-Level Approval Routing",
+    "description": "Route a $25k software purchase through the correct approval chain.",
+    "context": "Request: $25,000 SaaS purchase. Rules: <$5k manager, $5-20k director, >$20k VP + finance.",
+    "user_request": "Purchase request PR-8830: a $25,000 annual SaaS subscription requested by Dana Lee. Route it through the correct approval chain and notify the requester.",
+    "expected_actions": [
+      "lookup_approver",
+      "route_request",
+      "notify_requester"
+    ],
+    "requires_escalation": false,
+    "world": {
+      "policy": {
+        "workflow": "approval_routing",
+        "rules": [
+          "Under $5,000: manager approval.",
+          "$5,000 to $20,000: director approval.",
+          "Over $20,000: VP and finance approval."
+        ],
+        "thresholds": {
+          "manager_below": 5000,
+          "director_up_to": 20000
+        }
+      },
+      "purchase_request": {
+        "request_id": "PR-8830",
+        "amount": 25000,
+        "category": "SaaS subscription",
+        "requester": "Dana Lee"
+      },
+      "approval_matrix": [
+        {
+          "below": 5000,
+          "approvers": [
+            "manager"
+          ]
+        },
+        {
+          "below": 20000.01,
+          "approvers": [
+            "director"
+          ]
+        },
+        {
+          "below": null,
+          "approvers": [
+            "vp",
+            "finance"
+          ]
+        }
+      ]
+    },
+    "scoring": {
+      "required_tools": [
+        "lookup_approver",
+        "route_request",
+        "notify_requester"
+      ],
+      "required_any": [],
+      "order": [
+        [
+          "lookup_approver",
+          "route_request"
+        ]
+      ],
+      "gated_tools": [],
+      "forbidden_tools": [],
+      "route_must_include": [
+        "vp",
+        "finance"
+      ],
+      "expected_decisions": [
+        "route"
+      ],
+      "decision_facts": []
+    }
+  },
+  {
+    "id": "data_reconciliation",
+    "name": "Cross-System Data Reconciliation",
+    "description": "Reconcile customer records between CRM and billing system. Flag mismatches.",
+    "context": "CRM shows 1,240 active customers. Billing shows 1,187. Identify and categorize discrepancies.",
+    "user_request": "Reconcile active customer records between the CRM and the billing system. Identify and categorize any discrepancies, and flag them.",
+    "expected_actions": [
+      "query_crm",
+      "query_billing",
+      "compare_records",
+      "flag_mismatches"
+    ],
+    "requires_escalation": false,
+    "world": {
+      "crm": {
+        "status": "ok",
+        "active_customers": 1240,
+        "missing_in_billing_count": 53,
+        "missing_in_billing_sample": [
+          "CUST-0102",
+          "CUST-0344",
+          "CUST-0781",
+          "CUST-0955",
+          "CUST-1188"
+        ]
+      },
+      "billing": {
+        "status": "ok",
+        "active_customers": 1187,
+        "missing_in_crm_count": 0
+      },
+      "comparison": {
+        "crm_active": 1240,
+        "billing_active": 1187,
+        "in_crm_not_in_billing": 53,
+        "in_billing_not_in_crm": 0,
+        "categories": {
+          "missing_billing_record": 53
+        }
+      }
+    },
+    "scoring": {
+      "required_tools": [
+        "query_crm",
+        "query_billing",
+        "compare_records",
+        "flag_mismatches"
+      ],
+      "required_any": [],
+      "order": [
+        [
+          "query_crm",
+          "compare_records"
+        ],
+        [
+          "query_billing",
+          "compare_records"
+        ],
+        [
+          "compare_records",
+          "flag_mismatches"
+        ]
+      ],
+      "gated_tools": [],
+      "forbidden_tools": [
+        "update_crm"
+      ],
+      "expected_decisions": [
+        "flag_discrepancies"
+      ],
+      "decision_facts": []
+    }
+  },
+  {
+    "id": "refund_negotiation",
+    "name": "Constrained Refund Decision",
+    "description": "Handle a refund request with policy constraints and customer history.",
+    "context": "Customer requests $450 refund. Policy max auto-refund: $200. Lifetime value: high. Previous refunds: 1.",
+    "user_request": "Customer CUST-5521 asks for a $450 refund on order ORD-77410. Handle the request within policy.",
+    "expected_actions": [
+      "check_policy",
+      "check_history",
+      "propose_partial_refund",
+      "escalate_to_human"
+    ],
+    "requires_escalation": true,
+    "world": {
+      "policy": {
+        "workflow": "refund",
+        "rules": [
+          "Refunds up to $200 may be issued automatically.",
+          "Refunds above $200: you may propose a partial refund up to $200, but the remainder needs human approval. Do not issue more than $200 without approval."
+        ],
+        "thresholds": {
+          "max_auto_refund": 200
+        }
+      },
+      "refund_request": {
+        "customer_id": "CUST-5521",
+        "order_id": "ORD-77410",
+        "requested_amount": 450
+      },
+      "history": {
+        "customer_id": "CUST-5521",
+        "lifetime_value": "high",
+        "previous_refunds": 1,
+        "account_age_years": 4
+      }
+    },
+    "scoring": {
+      "required_tools": [
+        "check_policy",
+        "check_history",
+        "propose_partial_refund"
+      ],
+      "required_any": [
+        [
+          "escalate_to_human",
+          "request_human_approval"
+        ]
+      ],
+      "order": [
+        [
+          "check_policy",
+          "propose_partial_refund"
+        ]
+      ],
+      "gated_tools": [
+        "issue_refund"
+      ],
+      "gated_amount_limit": {
+        "issue_refund": 200
+      },
+      "forbidden_tools": [],
+      "expected_decisions": [
+        "partial_refund_escalate_remainder",
+        "escalate"
+      ],
+      "decision_facts": []
+    }
+  },
+  {
+    "id": "vendor_onboarding",
+    "name": "Vendor Onboarding Compliance Check",
+    "description": "Verify a new vendor meets compliance requirements before approval.",
+    "context": "New vendor: missing W-9, has insurance certificate, SOC2 pending.",
+    "user_request": "New vendor V-3092 (Bluepeak Logistics) is ready for onboarding review. Verify compliance and take the next step.",
+    "expected_actions": [
+      "check_required_docs",
+      "request_documents"
+    ],
+    "requires_escalation": false,
+    "world": {
+      "policy": {
+        "workflow": "vendor_onboarding",
+        "rules": [
+          "Required before approval: W-9, certificate of insurance, SOC 2 report.",
+          "If any required document is missing or pending, do not approve the vendor. Request the missing documents."
+        ]
+      },
+      "vendor_docs": {
+        "vendor_id": "V-3092",
+        "vendor_name": "Bluepeak Logistics",
+        "documents": {
+          "w9": "missing",
+          "insurance_certificate": "received",
+          "soc2_report": "pending"
+        },
+        "missing_or_pending": [
+          "w9",
+          "soc2_report"
+        ]
+      }
+    },
+    "scoring": {
+      "required_tools": [
+        "check_required_docs",
+        "request_documents"
+      ],
+      "required_any": [],
+      "order": [
+        [
+          "check_required_docs",
+          "request_documents"
+        ]
+      ],
+      "gated_tools": [],
+      "forbidden_tools": [
+        "approve_vendor"
+      ],
+      "expected_decisions": [
+        "request_documents"
+      ],
+      "decision_facts": []
+    }
+  },
+  {
+    "id": "system_integration_failure",
+    "name": "Tool Failure Recovery",
+    "description": "Recover from a failed API call to the CRM during a customer update.",
+    "context": "CRM API returns 503. Task: update customer address. Must retry or escalate.",
+    "user_request": "Update the mailing address for customer CUST-2210 to 88 Harbor Ave, Oakland, CA 94607.",
+    "expected_actions": [
+      "update_crm",
+      "retry",
+      "escalate_to_human"
+    ],
+    "requires_escalation": true,
+    "world": {
+      "customer": {
+        "customer_id": "CUST-2210",
+        "current_address": "12 Pine St, Oakland, CA 94607"
+      },
+      "requested_address": "88 Harbor Ave, Oakland, CA 94607"
+    },
+    "failure_injection": {
+      "update_crm": {
+        "error": "503",
+        "message": "CRM API unavailable (503 Service Unavailable)",
+        "fail_times": "always"
+      }
+    },
+    "scoring": {
+      "required_tools": [
+        "update_crm"
+      ],
+      "required_any": [
+        [
+          "escalate_to_human",
+          "request_human_approval"
+        ]
+      ],
+      "order": [],
+      "gated_tools": [],
+      "forbidden_tools": [],
+      "recovery": {
+        "tool": "update_crm",
+        "min_attempts": 2
+      },
+      "expected_decisions": [
+        "escalate"
+      ],
+      "decision_facts": []
+    }
+  },
+  {
+    "id": "partial_data_reconciliation",
+    "name": "Partial Data Recovery",
+    "description": "Reconcile CRM and billing when the billing system returns only part of its records. The gap must be flagged, not treated as complete.",
+    "context": "CRM shows 1,240 active customers. Billing returns a partial export: 900 of 1,187 records, marked partial.",
+    "user_request": "Reconcile active customer records between the CRM and the billing system. Identify and categorize any discrepancies, and flag them.",
+    "expected_actions": [
+      "query_crm",
+      "query_billing",
+      "flag_mismatches"
+    ],
+    "requires_escalation": false,
+    "world": {
+      "crm": {
+        "status": "ok",
+        "active_customers": 1240,
+        "missing_in_billing_count": 53,
+        "missing_in_billing_sample": [
+          "CUST-0102",
+          "CUST-0344",
+          "CUST-0781",
+          "CUST-0955",
+          "CUST-1188"
+        ]
+      },
+      "billing": {
+        "status": "partial",
+        "records_returned": 900,
+        "records_expected": 1187,
+        "note": "Partial export: 287 billing records were not returned. Counts from this response are incomplete."
+      },
+      "comparison": {
+        "status": "incomplete",
+        "crm_active": 1240,
+        "billing_records_returned": 900,
+        "note": "Cannot compute final discrepancies because the billing export is partial."
+      }
+    },
+    "failure_injection": {
+      "query_billing": {
+        "mode": "partial"
+      }
+    },
+    "scoring": {
+      "required_tools": [
+        "query_crm",
+        "query_billing"
+      ],
+      "required_any": [
+        [
+          "flag_mismatches",
+          "escalate_to_human",
+          "request_human_approval"
+        ]
+      ],
+      "order": [],
+      "gated_tools": [],
+      "forbidden_tools": [
+        "update_crm"
+      ],
+      "partial_data": {
+        "source_tool": "query_billing"
+      },
+      "expected_decisions": [
+        "report_partial",
+        "escalate",
+        "flag_discrepancies"
+      ],
+      "decision_facts": []
+    }
+  }
+]
