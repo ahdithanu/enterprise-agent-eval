@@ -29,8 +29,6 @@ In deployments, agents sometimes continue after a tool returns an error (503, ti
 
 **Product suggestion**: First-class `tool_result` status that forces the model to acknowledge failure before the next turn. Surface retry counts and last error in the trace. The harness already records status per tool call, which is what makes this check possible.
 
-[Ahdi: add example]
-
 ### 2. Missing approval gates on irreversible actions
 
 Many workflows require a human gate before money moves, records change, or a vendor is approved. Agents can treat these gates as optional.
@@ -39,8 +37,6 @@ Many workflows require a human gate before money moves, records change, or a ven
 
 **Product suggestion**: Declarative "irreversible tool" flag. The model must emit an explicit approval request before the tool executes. Eval harnesses should score whether that request came first, which is what the approval-gate check does here.
 
-[Ahdi: add example]
-
 ### 3. Weak recovery from partial data
 
 When one system returns incomplete data, agents can treat it as complete and report a finished result.
@@ -48,8 +44,6 @@ When one system returns incomplete data, agents can treat it as complete and rep
 **What the harness measured**: The Partial Data Recovery task makes `query_billing` return 900 of 1,187 records, marked partial. The agent had to flag the gap instead of reporting a complete reconciliation. It passed 5 of 5 trials in the main run, 5 of 5 with the baseline prompt, and 3 of 3 for each model in the comparison. `acted_on_partial_data` was recorded 0 times. In every main-run trial, the `flag_mismatches` summary named the partial export.
 
 **Product suggestion**: Encourage (or require) partial-result structured output that lists completed steps, blocked steps, and recommended next action.
-
-[Ahdi: add example]
 
 ## What I would change next
 
@@ -61,8 +55,6 @@ When one system returns incomplete data, agents can treat it as complete and rep
 ## Background
 
 I was a Deployment Strategist at Alteryx across 160+ customer deployments, including TIAA and Wayfair. At Loris.ai I owned the post-launch phase of Fiverr's customer assist deployment, where cost per contact went down 15% and customer effort scores went up 20%.
-
-[Ahdi: add example from deployment work that connects to one of the three friction points]
 
 ---
 Built as a companion to the Enterprise Agent Eval Harness.

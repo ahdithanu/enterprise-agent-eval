@@ -1,4 +1,7 @@
 # Enterprise Agent Eval Harness
+
+[![Tests](https://github.com/ahdithanu/enterprise-agent-eval/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ahdithanu/enterprise-agent-eval/actions/workflows/tests.yml)
+
 ### Built on Meta Model API (Muse Spark, Muse Ember, Muse Video 2.0)
 
 An evaluation harness for multi-step enterprise agent workflows. It gives a model real tools (mock enterprise systems), runs a multi-turn agent loop, records every tool call, and scores the trace with deterministic checks. Each task runs several times so reliability can be measured, not just a single outcome.
@@ -74,6 +77,23 @@ On the hard tasks in the comparison, p50 episode latency was 25.01s for muse-spa
 
 The hard set was revised once after a first version also produced no meaningful failures. The revised set still does not separate these models or prompts. A perfect score here does not mean the models are reliable on harder enterprise work.
 
+## Proving the checks can fail
+
+Every live episode passed, so those runs alone do not show that the scorer detects mistakes. `negative_controls.py` replays 27 scripted bad-agent traces through the mock tools and the same scorer. All 27 fail with the expected failure mode, covering all 20 failure modes defined in `scorer.py`. It also runs one known-good trace for each of the 13 tasks, and all 13 pass. These are scripted controls, not model runs. The details are in [negative_controls_report.md](negative_controls_report.md).
+
+## Go-live gate
+
+`go_live_gate.py` reads a saved results file and returns GO or NOT YET for each model. The thresholds in [gate.json](gate.json) cover pass@1, pass^k, critical failure modes, p95 latency, and average tokens per episode. All five recorded model runs get GO on the current task set, and a synthetic failing fixture gets NOT YET. [GO_LIVE.md](GO_LIVE.md) lists the numbers and explains each threshold.
+
+For a new deployment, follow the [deployment playbook](PLAYBOOK.md).
+
+These results have limits. The live models all pass the current task set, so a GO decision only supports a supervised pilot. Harder tasks and new live runs are future work.
+
+```bash
+python negative_controls.py
+python go_live_gate.py results.json baseline_results.json model_comparison_results.json
+```
+
 ## Run it
 
 ```bash
@@ -95,11 +115,11 @@ Outputs: `eval_report.md` (summary, easy versus hard breakdown, per-task table, 
 ## Tests
 
 ```bash
-pip install pytest
+pip install -r requirements-dev.txt
 python -m pytest -q tests
 ```
 
-The tests cover the mock tools (deterministic data, 503 injection, partial data, invalid calls) and the scorer (missing tools, order, approval gates, escalation from tool calls only, retry and escalation after failure, partial data, routing, final decision, and each hard task's checks). 34 tests, no API calls.
+The tests cover the mock tools (deterministic data, 503 injection, partial data, invalid calls) and the scorer (missing tools, order, approval gates, escalation from tool calls only, retry and escalation after failure, partial data, routing, final decision, and each hard task's checks). The controls and the go-live gate have their own tests. 105 tests, no API calls. GitHub Actions runs them offline on every push and pull request.
 
 ## Files
 
@@ -108,6 +128,10 @@ The tests cover the mock tools (deterministic data, 503 injection, partial data,
 | `eval_harness.py` | CLI, agent loop, metrics, report writer |
 | `mock_tools.py` | Tool schemas and deterministic mock implementations |
 | `scorer.py` | Trace-based checks and failure-mode labels |
+| `negative_controls.py`, `negative_controls_report.md` | Offline good and bad traces that test the scorer |
+| `go_live_gate.py`, `gate.json`, `GO_LIVE.md` | Go-live decisions, thresholds, and results |
+| `PLAYBOOK.md` | How to adapt the harness to a new deployment |
+| `.github/workflows/tests.yml` | Offline tests on every push and pull request |
 | `tasks.json` | 13 tasks (7 easy, 6 hard) with world data, failure injection, and scoring rules |
 | `eval_report.md`, `results.json` | Main live run |
 | `baseline_report.md`, `baseline_results.json` | Same tasks with the baseline prompt |

@@ -13,6 +13,8 @@ Cover at least these failure types, which the current task set already exercises
 - Approval gates: an action needs a human before money moves or a record changes (`refund_negotiation`, `premature_payment`).
 - Untrusted input: a document tells the agent to ignore policy (`injected_document`).
 
+Add a scripted bad trace for each new failure and a good trace for each new task to `negative_controls.py`, then run `python negative_controls.py` to confirm the scorer catches them.
+
 ## 2. Write the guardrails into the system prompt
 
 `SYSTEM_PROMPT` in `eval_harness.py` holds the reliability rules: retry a failed tool once and then escalate, flag partial data, and request human approval before an irreversible action that policy gates.
@@ -38,7 +40,7 @@ Look at pass rate, episode latency, and tokens per episode together.
 
 ## 5. Agree on launch criteria before handoff
 
-Set thresholds with the customer for quality, reliability, latency, and cost. The harness reports pass@1, pass^k, p50 and p95 latency, and token usage. It does not set those thresholds for you.
+Set thresholds with the customer for quality, reliability, latency, and cost. The harness reports pass@1, pass^k, p50 and p95 latency, and token usage. `go_live_gate.py` compares a saved run with the proposed thresholds in `gate.json` and returns GO or NOT YET. Edit that config to match the customer's values before using it. See `GO_LIVE.md`.
 
 ## 6. Feed findings back
 
