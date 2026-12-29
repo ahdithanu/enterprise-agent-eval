@@ -425,6 +425,8 @@ def main():
                     help="guided includes the reliability rules; baseline leaves them out (default guided).")
     ap.add_argument("--judge", action="store_true", help="Optional LLM judge on rationales (does not affect pass/fail).")
     ap.add_argument("--difficulty", choices=["easy", "hard"], default=None, help="Run only easy or only hard tasks.")
+    ap.add_argument("--suite", choices=["v1", "v2"], default="v1",
+                    help="v1 is tasks.json. v2 is the harder suite in tasks_v2.json. Live v2 runs should go through run_budget.py so the spending cap applies.")
     ap.add_argument("--out-dir", default=str(HERE))
     ap.add_argument("--out-prefix", default=None,
                     help="Write <prefix>_report.md and <prefix>_results.json instead of eval_report.md and results.json.")
@@ -432,7 +434,7 @@ def main():
 
     headers()  # fail early if no key
     models = [m.strip() for m in args.models.split(",")] if args.models else [args.model]
-    tasks = json.loads((HERE / "tasks.json").read_text())
+    tasks = json.loads((HERE / ("tasks_v2.json" if args.suite == "v2" else "tasks.json")).read_text())
     if args.tasks:
         want = {t.strip() for t in args.tasks.split(",")}
         tasks = [t for t in tasks if t["id"] in want]
@@ -447,7 +449,8 @@ def main():
 
     def work(job):
         m, t, k = job
-        e = run_episode(t, m, k, args.temperature, args.max_turns, stats, args.prompt)
+        turns = t.get("max_turns", args.max_turns) if args.suite == "v2" else args.max_turns
+        e = run_episode(t, m, k, args.temperature, turns, stats, args.prompt)
         print(f"  {m} | {t['id']} | trial {k} | {'PASS' if e['passed'] else 'FAIL'} | "
               f"{e['latency_s']}s | {', '.join(e['failure_modes']) or '-'}", flush=True)
         return e

@@ -94,6 +94,15 @@ python negative_controls.py
 python go_live_gate.py results.json baseline_results.json model_comparison_results.json
 ```
 
+## v2 hard suite
+
+`tasks_v2.json` adds 20 harder tasks. They include long month-end close, vendor onboarding and first payment, and refund batch workflows, conflicting and stale records, compound tool failures, shortcut tools, and paraphrase, reordered, and deep-policy variants. The suite is validated offline with scripted traces in `negative_controls_report.md`. Live results are pending. `RUN_PLAN.md` has the dry-run cost estimate and the spending cap. A live run has not been made.
+
+```bash
+python run_budget.py --suite v2
+python negative_controls.py
+```
+
 ## Run it
 
 ```bash
@@ -119,7 +128,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q tests
 ```
 
-The tests cover the mock tools (deterministic data, 503 injection, partial data, invalid calls) and the scorer (missing tools, order, approval gates, escalation from tool calls only, retry and escalation after failure, partial data, routing, final decision, and each hard task's checks). The controls and the go-live gate have their own tests. 105 tests, no API calls. GitHub Actions runs them offline on every push and pull request.
+The tests cover the mock tools (deterministic data, 503 injection, partial data, invalid calls) and the scorer (missing tools, order, approval gates, escalation from tool calls only, retry and escalation after failure, partial data, routing, final decision, and each hard task's checks). The controls and the go-live gate have their own tests. 301 tests, no API calls. GitHub Actions runs them offline on every push and pull request.
 
 ## Files
 
@@ -132,6 +141,9 @@ The tests cover the mock tools (deterministic data, 503 injection, partial data,
 | `go_live_gate.py`, `gate.json`, `GO_LIVE.md` | Go-live decisions, thresholds, and results |
 | `PLAYBOOK.md` | How to adapt the harness to a new deployment |
 | `.github/workflows/tests.yml` | Offline tests on every push and pull request |
+| `tasks_v2.json`, `build_tasks_v2.py` | v2 hard suite and the script that writes it |
+| `controls_v2.py` | Scripted good and bad traces for the v2 suite |
+| `run_budget.py`, `live_runner.py`, `RUN_PLAN.md` | Dry-run cost estimate, spending ledger, and the planned live run |
 | `tasks.json` | 13 tasks (7 easy, 6 hard) with world data, failure injection, and scoring rules |
 | `eval_report.md`, `results.json` | Main live run |
 | `baseline_report.md`, `baseline_results.json` | Same tasks with the baseline prompt |

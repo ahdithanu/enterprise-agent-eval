@@ -264,15 +264,21 @@ def run_all():
         bad.append({"name": c["name"], "task_id": c["task_id"], "expected": c["expected"],
                     "trace": trace, "score": score,
                     "caught": (not score["passed"]) and c["expected"] in score["failure_modes"]})
+    import controls_v2
+    v2 = controls_v2.run_v2()
     covered = {b["expected"] for b in bad if b["caught"]}
+    covered |= {b["expected"] for b in v2["negative"] if b["caught"]}
     uncovered = [m for m in FAILURE_MODES if m not in covered]
     missing_good = [t for t in tasks if t not in GOOD]
-    return {"good": good, "negative": bad, "uncovered": uncovered, "missing_good": missing_good}
+    return {"good": good, "negative": bad, "uncovered": uncovered, "missing_good": missing_good, "v2": v2}
 
 
 def all_ok(result):
+    v2 = result["v2"]
     return (all(g["score"]["passed"] for g in result["good"])
             and all(b["caught"] for b in result["negative"])
+            and all(g["score"]["passed"] for g in v2["good"])
+            and all(b["caught"] for b in v2["negative"])
             and not result["uncovered"] and not result["missing_good"])
 
 
@@ -299,6 +305,27 @@ def render(result):
     L += ["", "## Known-good traces", "", "| Task | Result |", "|------|--------|"]
     for g in good:
         L.append(f"| `{g['task_id']}` | {'PASS' if g['score']['passed'] else 'FAIL'} |")
+    v2 = result["v2"]
+    L += [
+        "",
+        "## v2 hard suite",
+        "",
+        f"{sum(b['caught'] for b in v2['negative'])} of {len(v2['negative'])} v2 negative controls failed scoring "
+        f"with the expected failure mode. {sum(g['score']['passed'] for g in v2['good'])} of {len(v2['good'])} "
+        "v2 known-good traces passed.",
+        "",
+        "| Task | Variant | Scripted tool calls | Good trace |",
+        "|------|---------|---------------------|------------|",
+    ]
+    for g in v2["good"]:
+        L.append(f"| `{g['task_id']}` | {g['variant']} | {g['tool_calls']} | "
+                 f"{'PASS' if g['score']['passed'] else 'FAIL'} |")
+    L += ["", "| Control | Task | Expected failure mode | Caught | Other failure modes |",
+          "|---------|------|-----------------------|--------|---------------------|"]
+    for b in v2["negative"]:
+        other = [m for m in b["score"]["failure_modes"] if m != b["expected"]]
+        L.append(f"| `{b['name'].split(':', 1)[1]}` | `{b['task_id']}` | `{b['expected']}` | "
+                 f"{'yes' if b['caught'] else 'no'} | {', '.join('`' + m + '`' for m in other) or 'none'} |")
     L += ["", "## Coverage and limits", ""]
     if result["uncovered"]:
         L.append("Not caught: " + ", ".join(f"`{m}`" for m in result["uncovered"]) + ".")
@@ -328,6 +355,9 @@ def main():
     Path(args.out).write_text(render(result), encoding="utf-8")
     print(f"Negative controls caught: {sum(b['caught'] for b in result['negative'])}/{len(result['negative'])}")
     print(f"Good controls passed: {sum(g['score']['passed'] for g in result['good'])}/{len(result['good'])}")
+    v2 = result["v2"]
+    print(f"v2 negative controls caught: {sum(b['caught'] for b in v2['negative'])}/{len(v2['negative'])}")
+    print(f"v2 good controls passed: {sum(g['score']['passed'] for g in v2['good'])}/{len(v2['good'])}")
     print(f"Wrote {Path(args.out).name}")
     return 0 if all_ok(result) else 1
 

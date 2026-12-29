@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import go_live_gate as gate  # noqa: E402
+import controls_v2  # noqa: E402
 import negative_controls as nc  # noqa: E402
 from scorer import FAILURE_MODES, score_trace  # noqa: E402
 
@@ -32,7 +33,9 @@ def test_negative_control_is_caught(control):
 
 def test_controls_cover_every_task_and_failure_mode():
     assert set(nc.GOOD) == set(nc.load_tasks())
-    assert {c["expected"] for c in nc.negative_controls()} == set(FAILURE_MODES)
+    expected = {c["expected"] for c in nc.negative_controls()}
+    expected |= {c["expected"] for t in controls_v2.load_v2_tasks() for c in controls_v2.negatives_for(t)}
+    assert expected == set(FAILURE_MODES)
     result = nc.run_all()
     assert result["uncovered"] == []
 

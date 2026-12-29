@@ -16,3 +16,7 @@ demo_standin.mp4
 # OS
 .DS_Store
 enterprise-agent-eval.tar.gz
+
+# Live spend ledger
+spend_ledger.json
+*_budgeted_results.json
