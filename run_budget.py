@@ -243,6 +243,7 @@ def main(argv=None):
     ap.add_argument("--max-usd", type=float, default=None, help="Stop before a call that could exceed this spend.")
     ap.add_argument("--ledger", default=str(HERE / "spend_ledger.json"))
     ap.add_argument("--out-dir", default=str(HERE))
+    ap.add_argument("--concurrency", type=int, default=1, help="Number of episodes to run at the same time.")
     args = ap.parse_args(argv)
 
     models = [m.strip() for m in args.models.split(",") if m.strip()]
@@ -259,7 +260,7 @@ def main(argv=None):
     if args.max_usd is None:
         raise SystemExit("Refusing to execute without --max-usd.")
     from live_runner import execute_plan
-    return execute_plan(args.suite, models, prompts, args.trials, args.max_usd, args.ledger, args.out_dir)
+    return execute_plan(args.suite, models, prompts, args.trials, args.max_usd, args.ledger, args.out_dir, args.concurrency)
 
 
 if __name__ == "__main__":
