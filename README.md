@@ -8,6 +8,37 @@ An evaluation harness for multi-step enterprise agent workflows. It gives a mode
 
 It is built around capabilities that Forward Deployed Engineer and Applied AI Architect roles care about: evaluation frameworks, agent reliability, tool failure handling, human approval gates, and turning field friction into reusable checks.
 
+## Offline quickstart
+
+No model API key is required. This command replays the saved scripted traces through the mock tools and `scorer.py`. It does not call a live model.
+
+```bash
+python negative_controls.py
+```
+
+Expect:
+
+```
+Negative controls caught: 27/27
+Good controls passed: 13/13
+v2 negative controls caught: 164/164
+v2 good controls passed: 20/20
+Wrote negative_controls_report.md
+```
+
+![Saved negative controls being caught](assets/negative-controls.gif)
+
+The GIF is recorded from that same offline run. These are scripted controls, not model runs. They show that the scorer catches the saved bad traces. A GO on the saved live results only supports a supervised pilot.
+
+To rebuild the GIF from a fresh offline run:
+
+```bash
+pip install pillow
+python scripts/record_negative_controls_gif.py
+```
+
+The recorder needs ffmpeg on PATH. It writes the control report to a temporary file, so the saved result files stay unchanged.
+
 ## What it measures
 
 Thirteen tasks in `tasks.json`, tagged `easy` (7) or `hard` (6).
@@ -138,6 +169,7 @@ The tests cover the mock tools (deterministic data, 503 injection, partial data,
 | `mock_tools.py` | Tool schemas and deterministic mock implementations |
 | `scorer.py` | Trace-based checks and failure-mode labels |
 | `negative_controls.py`, `negative_controls_report.md` | Offline good and bad traces that test the scorer |
+| `scripts/record_negative_controls_gif.py`, `assets/negative-controls.gif` | Offline GIF of the saved negative controls being caught |
 | `go_live_gate.py`, `gate.json`, `GO_LIVE.md` | Go-live decisions, thresholds, and results |
 | `PLAYBOOK.md` | How to adapt the harness to a new deployment |
 | `.github/workflows/tests.yml` | Offline tests on every push and pull request |
